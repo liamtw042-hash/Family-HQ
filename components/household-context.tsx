@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useRealtime, upsertById, type ChangePayload } from "@/lib/realtime";
 import type { Household, Profile } from "@/lib/types";
 
 interface HouseholdValue {
@@ -107,6 +108,37 @@ export function HouseholdProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut();
     router.replace("/login");
   }, [supabase, router]);
+
+  // Keep the member list live: when someone joins (or changes their name),
+  // everyone else's app updates without a reload.
+  const householdId = state.profile?.household_id ?? "";
+  useRealtime(
+    `members-${householdId}`,
+    [
+      {
+        table: "profiles",
+        filter: householdId ? `household_id=eq.${householdId}` : undefined,
+        onChange: (payload: ChangePayload) => {
+          if (!householdId) return;
+          if (payload.eventType === "DELETE") {
+            const oldId = (payload.old as { id?: string }).id;
+            if (oldId) {
+              setState((s) => ({ ...s, members: s.members.filter((m) => m.id !== oldId) }));
+            }
+            return;
+          }
+          const row = payload.new as Profile;
+          setState((s) => ({
+            ...s,
+            members: upsertById(s.members, row).sort((a, b) =>
+              a.created_at.localeCompare(b.created_at),
+            ),
+          }));
+        },
+      },
+    ],
+    [householdId],
+  );
 
   if (!isSupabaseConfigured) {
     return (

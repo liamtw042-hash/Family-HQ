@@ -17,7 +17,9 @@
       "Bash(rm -rf .next-scratch)",
       "Bash(printf \"\\\\n# scratch build output\\\\n.next-scratch\\\\n\")",
       "Bash(git add *)",
-      "Bash(git commit -q -m 'Family HQ v5 — parent home, ingredients, job pool, weekly reset *)"
+      "Bash(git commit -q -m 'Family HQ v5 — parent home, ingredients, job pool, weekly reset *)",
+      "Bash(git push *)",
+      "Bash(git commit -q -m 'Fix: new members appear live, and refresh them on the Jobs screen *)"
     ]
   }
 }

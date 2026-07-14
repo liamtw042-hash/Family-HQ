@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useHousehold } from "@/components/household-context";
 import { Avatar } from "@/components/Avatar";
 import { PageHeader, EmptyState, Card } from "@/components/ui";
@@ -13,10 +13,16 @@ import type { Job, Profile } from "@/lib/types";
 type View = "all" | "missed";
 
 export default function JobsPage() {
-  const { household, members, isParent } = useHousehold();
+  const { household, members, isParent, refreshMembers } = useHousehold();
   const { jobs, loaded, addJob, deleteJob } = useJobs(household.id);
   const [adding, setAdding] = useState(false);
   const [view, setView] = useState<View>("all");
+
+  // Pick up anyone who joined since this device last loaded, so the "who does
+  // it?" list is current before a parent assigns a job.
+  useEffect(() => {
+    refreshMembers();
+  }, [refreshMembers]);
 
   // Group jobs by owner, keeping member order; unassigned last.
   const groups = useMemo(() => {
