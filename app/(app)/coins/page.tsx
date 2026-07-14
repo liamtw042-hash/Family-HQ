@@ -42,7 +42,7 @@ export default function CoinsPage() {
           isParent ? (
             <Link
               href="/payday"
-              className="mt-1 shrink-0 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white"
+              className="mt-1 shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white"
             >
               Payday
             </Link>
@@ -126,7 +126,7 @@ export default function CoinsPage() {
                     ) : affordable ? (
                       <button
                         onClick={() => request(priv.id)}
-                        className="shrink-0 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white"
+                        className="shrink-0 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white"
                       >
                         Request
                       </button>
@@ -235,7 +235,7 @@ function BalanceRow({
               onClick={() => setSign(1)}
               className={`flex-1 rounded-xl border py-2 text-sm font-semibold ${
                 sign === 1
-                  ? "border-accent bg-accent-soft text-accent-ink"
+                  ? "border-ink bg-canvas text-ink"
                   : "border-line text-ink-soft"
               }`}
             >
@@ -245,7 +245,7 @@ function BalanceRow({
               onClick={() => setSign(-1)}
               className={`flex-1 rounded-xl border py-2 text-sm font-semibold ${
                 sign === -1
-                  ? "border-accent bg-accent-soft text-accent-ink"
+                  ? "border-ink bg-canvas text-ink"
                   : "border-line text-ink-soft"
               }`}
             >
@@ -272,7 +272,7 @@ function BalanceRow({
           <button
             onClick={submit}
             disabled={!amount}
-            className="w-full rounded-xl bg-accent py-2.5 font-semibold text-white disabled:opacity-50"
+            className="w-full rounded-xl bg-ink py-2.5 font-semibold text-white disabled:opacity-50"
           >
             {sign === 1 ? "Add coins" : "Remove coins"}
           </button>
@@ -319,7 +319,7 @@ function ParentPrivileges({
         {!adding && (
           <button
             onClick={() => setAdding(true)}
-            className="text-sm font-semibold text-accent"
+            className="text-sm font-semibold text-ink"
           >
             + Add
           </button>
@@ -366,7 +366,7 @@ function ParentPrivileges({
             <button
               onClick={add}
               disabled={!title.trim()}
-              className="flex-1 rounded-xl bg-accent py-2.5 font-semibold text-white disabled:opacity-50"
+              className="flex-1 rounded-xl bg-ink py-2.5 font-semibold text-white disabled:opacity-50"
             >
               Add
             </button>

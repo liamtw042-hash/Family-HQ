@@ -55,7 +55,7 @@ export default function ShoppingPage() {
           />
           <button
             type="submit"
-            className="shrink-0 rounded-xl bg-accent px-5 font-semibold text-white disabled:opacity-50"
+            className="shrink-0 rounded-xl bg-ink px-5 font-semibold text-white disabled:opacity-50"
             disabled={!name.trim()}
           >
             Add
@@ -98,8 +98,10 @@ export default function ShoppingPage() {
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#D3D7DD]" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{item.name}</span>
-                      <span className="text-xs text-ink-faint">
-                        {memberName(item.added_by)} added this
+                      <span className="block truncate text-xs text-ink-faint">
+                        {item.for_meal
+                          ? `for ${item.for_meal}`
+                          : `${memberName(item.added_by)} added this`}
                       </span>
                     </span>
                   </button>
@@ -118,7 +120,7 @@ export default function ShoppingPage() {
             </h2>
             <button
               onClick={clearChecked}
-              className="text-sm font-semibold text-accent"
+              className="text-sm font-semibold text-ink"
             >
               Clear
             </button>

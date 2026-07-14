@@ -100,17 +100,18 @@ function nowInTz(tz: string) {
   };
   return {
     slot,
+    hour,
     weekday: weekdayMap[parts.weekday] ?? 0,
     dateISO: `${parts.year}-${parts.month}-${parts.day}`,
   };
 }
 
 // deno-lint-ignore no-explicit-any
-async function send(supabase: any, sub: Sub, title: string, body: string) {
+async function send(supabase: any, sub: Sub, title: string, body: string, url = "/") {
   try {
     await webpush.sendNotification(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-      JSON.stringify({ title, body, url: "/" }),
+      JSON.stringify({ title, body, url }),
     );
     return 1;
   } catch (err) {
@@ -124,8 +125,13 @@ async function send(supabase: any, sub: Sub, title: string, body: string) {
 }
 
 // deno-lint-ignore no-explicit-any
-async function processHousehold(supabase: any, householdId: string, tz: string) {
-  const { slot, weekday, dateISO } = nowInTz(tz);
+async function processHousehold(
+  supabase: any,
+  householdId: string,
+  tz: string,
+  summaryPushedOn: string | null,
+) {
+  const { slot, hour, weekday, dateISO } = nowInTz(tz);
 
   const [profilesRes, jobsRes, logsRes, subsRes] = await Promise.all([
     supabase.from("profiles").select("id, name, role, wrap_time").eq("household_id", householdId),
@@ -188,6 +194,27 @@ async function processHousehold(supabase: any, householdId: string, tz: string) 
     }
   }
 
+  // --- Weekly summary: once, Sunday evening, to everyone with reminders on ---
+  const SUMMARY_HOUR = 18;
+  if (weekday === 0 && hour >= SUMMARY_HOUR && summaryPushedOn !== dateISO) {
+    for (const subs of subsByMember.values()) {
+      for (const sub of subs) {
+        sent += await send(
+          supabase,
+          sub,
+          "This week's summary",
+          "This week's summary is ready.",
+          "/week",
+        );
+      }
+    }
+    // Stamp it whether or not anyone's subscribed, so it can't fire again today.
+    await supabase
+      .from("households")
+      .update({ summary_pushed_on: dateISO })
+      .eq("id", householdId);
+  }
+
   return sent;
 }
 
@@ -203,11 +230,22 @@ Deno.serve(async (req) => {
   }
 
   const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
-  const { data: households } = await supabase.from("households").select("id, timezone");
+  const { data: households } = await supabase
+    .from("households")
+    .select("id, timezone, summary_pushed_on");
 
   let sent = 0;
-  for (const hh of (households ?? []) as { id: string; timezone: string | null }[]) {
-    sent += await processHousehold(supabase, hh.id, hh.timezone || "Australia/Sydney");
+  for (const hh of (households ?? []) as {
+    id: string;
+    timezone: string | null;
+    summary_pushed_on: string | null;
+  }[]) {
+    sent += await processHousehold(
+      supabase,
+      hh.id,
+      hh.timezone || "Australia/Sydney",
+      hh.summary_pushed_on,
+    );
   }
 
   return Response.json({ ok: true, sent });

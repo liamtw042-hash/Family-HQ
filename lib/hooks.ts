@@ -14,12 +14,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRealtime, upsertById, newId, type ChangePayload } from "@/lib/realtime";
 import { isDueToday, weekday } from "@/lib/dates";
+import { WEEKDAY_LONG } from "@/lib/constants";
 import { effectiveOwnerId, acceptedSwapFor, openOfferFor } from "@/lib/swaps";
 import { fetchDoneUnpaid, fetchPendingCoins, type PayLine } from "@/lib/coins";
 import type {
   CoinEntry,
   DinnerSlot,
   Job,
+  JobClaim,
   JobLog,
   JobSwap,
   Privilege,
@@ -155,6 +157,7 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [logs, setLogs] = useState<JobLog[]>([]);
   const [swaps, setSwaps] = useState<JobSwap[]>([]);
+  const [claims, setClaims] = useState<JobClaim[]>([]);
   const [loaded, setLoaded] = useState(false);
   const channel = useChannelName(`day-${householdId}`);
 
@@ -164,7 +167,7 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
       // Yesterday's unanswered offers are dead; sweep before we read.
       await supabase.rpc("expire_swaps");
 
-      const [jobsRes, logsRes, swapsRes] = await Promise.all([
+      const [jobsRes, logsRes, swapsRes, claimsRes] = await Promise.all([
         supabase
           .from("jobs")
           .select("*")
@@ -181,12 +184,18 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
           .select("*")
           .eq("household_id", householdId)
           .eq("due_date", dateISO),
+        supabase
+          .from("job_claims")
+          .select("*")
+          .eq("household_id", householdId)
+          .eq("due_date", dateISO),
       ]);
       if (cancelled) return;
 
       setJobs(((jobsRes.data ?? []) as Job[]).filter((j) => isDueToday(j)));
       setLogs((logsRes.data ?? []) as JobLog[]);
       setSwaps((swapsRes.data ?? []) as JobSwap[]);
+      setClaims((claimsRes.data ?? []) as JobClaim[]);
       setLoaded(true);
     })();
     return () => {
@@ -242,6 +251,20 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
           setSwaps((prev) => upsertById(prev, row));
         },
       },
+      {
+        table: "job_claims",
+        filter: `household_id=eq.${householdId}`,
+        onChange: (payload: ChangePayload) => {
+          if (payload.eventType === "DELETE") {
+            const oldId = (payload.old as { id?: string }).id;
+            if (oldId) setClaims((prev) => prev.filter((c) => c.id !== oldId));
+            return;
+          }
+          const row = payload.new as JobClaim;
+          if (row.due_date !== dateISO) return;
+          setClaims((prev) => upsertById(prev, row));
+        },
+      },
     ],
     [householdId, dateISO],
   );
@@ -256,12 +279,18 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
         job,
         log,
         done: log?.status === "done",
-        ownerId: effectiveOwnerId(job, dateISO, swaps),
+        ownerId: effectiveOwnerId(job, dateISO, swaps, claims),
         swap: acceptedSwapFor(job, dateISO, swaps),
         offer: openOfferFor(job, dateISO, swaps),
       };
     });
-  }, [jobs, logs, swaps, dateISO]);
+  }, [jobs, logs, swaps, claims, dateISO]);
+
+  // The pool: unowned jobs, still up for grabs today.
+  const pool = useMemo(
+    () => dayJobs.filter((d) => d.job.owner_id === null && d.ownerId === null && !d.done),
+    [dayJobs],
+  );
 
   const mine = useMemo(
     () => dayJobs.filter((d) => d.ownerId === memberId),
@@ -360,16 +389,44 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
     [supabase, swaps],
   );
 
+  // Take an unowned job from the pool. It becomes yours for the day and pays
+  // out at Payday like anything else.
+  const claim = useCallback(
+    async (jobId: string): Promise<string | null> => {
+      const optimistic: JobClaim = {
+        id: newId(),
+        household_id: householdId,
+        job_id: jobId,
+        due_date: dateISO,
+        member_id: memberId,
+        created_at: new Date().toISOString(),
+      };
+      setClaims((prev) => upsertById(prev, optimistic));
+      const { error } = await supabase.rpc("claim_job", {
+        p_job_id: jobId,
+        p_due_date: dateISO,
+      });
+      if (error) {
+        setClaims((prev) => prev.filter((c) => c.id !== optimistic.id));
+        return error.message;
+      }
+      return null;
+    },
+    [supabase, householdId, dateISO, memberId],
+  );
+
   return {
     loaded,
     dayJobs,
     mine,
+    pool,
     offersToMe,
     offersFromMe,
     settledSwaps,
     toggle,
     offerSwap,
     decideSwap,
+    claim,
   };
 }
 
@@ -723,6 +780,7 @@ export function useShopping(householdId: string, memberId: string) {
         category,
         added_by: memberId,
         checked: false,
+        for_meal: null,
         created_at: new Date().toISOString(),
       };
       setItems((prev) => [...prev, optimistic]);
@@ -843,10 +901,64 @@ export function useDinner(householdId: string) {
     [supabase, householdId],
   );
 
+  // The cook or a parent lists what the meal needs. Goes through a
+  // security-definer function so a kid cook can set ingredients without being
+  // able to change the meal or the cook.
+  const saveIngredients = useCallback(
+    async (wd: number, ingredients: string[]) => {
+      let snapshot: DinnerSlot[] = [];
+      setSlots((prev) => {
+        snapshot = prev;
+        return prev.map((s) => (s.weekday === wd ? { ...s, ingredients } : s));
+      });
+      const { error } = await supabase.rpc("set_ingredients", {
+        p_weekday: wd,
+        p_ingredients: ingredients,
+      });
+      if (error) setSlots(snapshot);
+    },
+    [supabase],
+  );
+
+  // Put every ingredient on the shopping list at once, tagged with the meal,
+  // skipping anything from that meal already sitting unchecked on the list.
+  const addToShopping = useCallback(
+    async (slot: DinnerSlot, memberId: string): Promise<number> => {
+      const tag = `${WEEKDAY_LONG[slot.weekday]} — ${slot.meal ?? "dinner"}`;
+      const wanted = (slot.ingredients ?? []).map((s) => s.trim()).filter(Boolean);
+      if (wanted.length === 0) return 0;
+
+      const { data: existing } = await supabase
+        .from("shopping_items")
+        .select("name")
+        .eq("household_id", householdId)
+        .eq("for_meal", tag)
+        .eq("checked", false);
+      const have = new Set(
+        ((existing ?? []) as { name: string }[]).map((r) => r.name.trim().toLowerCase()),
+      );
+
+      const toAdd = wanted.filter((name) => !have.has(name.toLowerCase()));
+      if (toAdd.length === 0) return 0;
+
+      const rows = toAdd.map((name) => ({
+        id: newId(),
+        household_id: householdId,
+        name,
+        category: "Other",
+        added_by: memberId,
+        for_meal: tag,
+      }));
+      const { error } = await supabase.from("shopping_items").insert(rows);
+      return error ? 0 : toAdd.length;
+    },
+    [supabase, householdId],
+  );
+
   const tonight = useMemo(
     () => slots.find((s) => s.weekday === weekday()) ?? null,
     [slots],
   );
 
-  return { slots, tonight, loaded, save };
+  return { slots, tonight, loaded, save, saveIngredients, addToShopping };
 }

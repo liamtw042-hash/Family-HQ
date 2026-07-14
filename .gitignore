@@ -15,3 +15,6 @@ yarn-error.log*
 
 .vercel
 next-env.d.ts
+
+# scratch build output
+.next-scratch

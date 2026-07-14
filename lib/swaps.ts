@@ -1,20 +1,26 @@
-import type { Job, JobLog, JobSwap, Profile } from "./types";
+import type { Job, JobClaim, JobLog, JobSwap, Profile } from "./types";
 
 /**
  * The one rule for "whose job is this today", used everywhere — the mirror of
- * the effective_owner() function in the database. A job handed to someone else
- * for a day belongs to them for that day; jobs.owner_id never moves.
+ * the effective_owner() function in the database. An accepted swap or a pool
+ * claim moves the job to someone else for that day; jobs.owner_id never moves.
  */
 export function effectiveOwnerId(
   job: Job,
   dueDate: string,
   swaps: JobSwap[],
+  claims: JobClaim[] = [],
 ): string | null {
   const accepted = swaps.find(
     (s) =>
       s.job_id === job.id && s.due_date === dueDate && s.status === "accepted",
   );
-  return accepted ? accepted.to_member : job.owner_id;
+  if (accepted) return accepted.to_member;
+
+  const claim = claims.find((c) => c.job_id === job.id && c.due_date === dueDate);
+  if (claim) return claim.member_id;
+
+  return job.owner_id;
 }
 
 /** The accepted swap that moved this job today, if there was one. */

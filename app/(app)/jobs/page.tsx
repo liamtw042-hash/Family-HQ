@@ -44,7 +44,7 @@ export default function JobsPage() {
           isParent && view === "all" && !adding ? (
             <button
               onClick={() => setAdding(true)}
-              className="mt-1 shrink-0 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white"
+              className="mt-1 shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white"
             >
               + Add
             </button>
@@ -60,7 +60,7 @@ export default function JobsPage() {
                 key={v}
                 onClick={() => setView(v)}
                 className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-colors ${
-                  view === v ? "bg-accent text-white" : "text-ink-soft"
+                  view === v ? "bg-ink text-white" : "text-ink-soft"
                 }`}
               >
                 {v === "all" ? "All jobs" : "Missed"}
@@ -149,7 +149,7 @@ export default function JobsPage() {
                               </span>
                             )}
                             {job.coin_value > 0 && (
-                              <span className="rounded-md bg-accent-soft px-2 py-0.5 text-accent-ink">
+                              <span className="rounded-md bg-canvas px-2 py-0.5 text-ink">
                                 {job.coin_value} coins
                               </span>
                             )}

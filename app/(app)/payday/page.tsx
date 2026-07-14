@@ -98,7 +98,7 @@ export default function PaydayPage() {
         action={
           <Link
             href="/coins"
-            className="mt-1 shrink-0 text-sm font-semibold text-accent"
+            className="mt-1 shrink-0 text-sm font-semibold text-ink"
           >
             Coins
           </Link>
@@ -112,7 +112,7 @@ export default function PaydayPage() {
               key={m}
               onClick={() => setMode(m)}
               className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-colors ${
-                mode === m ? "bg-accent text-white" : "text-ink-soft"
+                mode === m ? "bg-ink text-white" : "text-ink-soft"
               }`}
             >
               {m === "week" ? "This week" : "A day"}
@@ -192,7 +192,7 @@ export default function PaydayPage() {
                 <button
                   onClick={() => pay(member, memberLines)}
                   disabled={paying === member.id}
-                  className="w-full rounded-xl bg-accent py-3 font-semibold text-white disabled:opacity-50"
+                  className="w-full rounded-xl bg-ink py-3 font-semibold text-white disabled:opacity-50"
                 >
                   {paying === member.id
                     ? "Paying…"

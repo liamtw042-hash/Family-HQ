@@ -9,7 +9,15 @@
       "Bash(ps -o pid,command -p 30355)",
       "Bash(ps -o pid,ppid,command -p 764,963)",
       "Bash(kill 30355)",
-      "Bash(curl -s -o /dev/null -w \"sw.js: %{http_code} %{content_type}\\\\n\" http://localhost:3000/sw.js)"
+      "Bash(curl -s -o /dev/null -w \"sw.js: %{http_code} %{content_type}\\\\n\" http://localhost:3000/sw.js)",
+      "mcp__visualize__read_me",
+      "mcp__visualize__show_widget",
+      "Bash(python3 -)",
+      "Bash(NEXT_DIST_DIR=.next-scratch npm run build)",
+      "Bash(rm -rf .next-scratch)",
+      "Bash(printf \"\\\\n# scratch build output\\\\n.next-scratch\\\\n\")",
+      "Bash(git add *)",
+      "Bash(git commit -q -m 'Family HQ v5 — parent home, ingredients, job pool, weekly reset *)"
     ]
   }
 }

@@ -109,6 +109,45 @@ export function formatStamp(iso: string): string {
   )}`;
 }
 
+/** [Monday, Sunday] ISO dates for the week `offset` weeks from the current one. */
+export function weekBounds(offset: number, now: Date = new Date()): [string, string] {
+  const monday = weekStart(now);
+  monday.setDate(monday.getDate() + offset * 7);
+  const sunday = new Date(monday);
+  sunday.setDate(sunday.getDate() + 6);
+  return [todayISO(monday), todayISO(sunday)];
+}
+
+/**
+ * Which week to show by default. On Sunday the week finishes today, so show it
+ * (offset 0) — this is exactly the week the Sunday-evening summary push opens.
+ * Monday–Saturday, show the week that just went (offset -1), since the current
+ * one has barely started. A toggle always overrides this.
+ */
+export function defaultWeekOffset(now: Date = new Date()): 0 | -1 {
+  return now.getDay() === 0 ? 0 : -1;
+}
+
+/** The weekday name for an ISO date, plainly — "Monday", not "Today". */
+export function weekdayName(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return WEEKDAY_LONG[new Date(y, m - 1, d).getDay()];
+}
+
+/** Every ISO date from start to end inclusive (empty if end is before start). */
+export function datesBetween(startISO: string, endISO: string): string[] {
+  const [ys, ms, ds] = startISO.split("-").map(Number);
+  const [ye, me, de] = endISO.split("-").map(Number);
+  const out: string[] = [];
+  const d = new Date(ys, ms - 1, ds);
+  const end = new Date(ye, me - 1, de);
+  while (d <= end) {
+    out.push(todayISO(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+
 /** Time-of-day greeting. */
 export function greeting(date: Date = new Date()): string {
   const h = date.getHours();

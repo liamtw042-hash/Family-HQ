@@ -83,14 +83,14 @@ export default function SignupPage() {
           />
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
-        {notice && <p className="text-sm text-accent-ink">{notice}</p>}
+        {notice && <p className="text-sm text-ink">{notice}</p>}
         <button type="submit" disabled={busy} className={buttonClass}>
           {busy ? "Creating…" : "Create account"}
         </button>
       </form>
       <p className="mt-6 text-center text-sm text-ink-soft">
         Already have one?{" "}
-        <Link href="/login" className="font-semibold text-accent">
+        <Link href="/login" className="font-semibold text-ink">
           Sign in
         </Link>
       </p>

@@ -45,14 +45,14 @@ export function EmptyState({
         (action.href ? (
           <Link
             href={action.href}
-            className="mt-5 inline-block rounded-xl bg-accent px-5 py-2.5 font-semibold text-white"
+            className="mt-5 inline-block rounded-xl bg-ink px-5 py-2.5 font-semibold text-white"
           >
             {action.label}
           </Link>
         ) : (
           <button
             onClick={action.onClick}
-            className="mt-5 inline-block rounded-xl bg-accent px-5 py-2.5 font-semibold text-white"
+            className="mt-5 inline-block rounded-xl bg-ink px-5 py-2.5 font-semibold text-white"
           >
             {action.label}
           </button>

@@ -100,7 +100,7 @@ export default function OnboardingPage() {
         <div className="space-y-3">
           <button
             onClick={() => setMode("create")}
-            className="w-full rounded-2xl border border-line bg-white p-5 text-left shadow-card transition-colors hover:border-accent"
+            className="w-full rounded-2xl border border-line bg-white p-5 text-left shadow-card transition-colors hover:border-ink"
           >
             <p className="font-semibold">Start a family</p>
             <p className="mt-0.5 text-sm text-ink-soft">
@@ -109,7 +109,7 @@ export default function OnboardingPage() {
           </button>
           <button
             onClick={() => setMode("join")}
-            className="w-full rounded-2xl border border-line bg-white p-5 text-left shadow-card transition-colors hover:border-accent"
+            className="w-full rounded-2xl border border-line bg-white p-5 text-left shadow-card transition-colors hover:border-ink"
           >
             <p className="font-semibold">Join a family</p>
             <p className="mt-0.5 text-sm text-ink-soft">
@@ -202,7 +202,7 @@ export default function OnboardingPage() {
                 onClick={() => setRole(r)}
                 className={`rounded-xl border px-4 py-3 font-medium capitalize transition-colors ${
                   role === r
-                    ? "border-accent bg-accent-soft text-accent-ink"
+                    ? "border-ink bg-canvas text-ink"
                     : "border-line bg-white text-ink-soft"
                 }`}
               >

@@ -131,6 +131,7 @@ export function AddJobForm({
                 {m.name}
               </option>
             ))}
+            <option value="">In the pool — anyone can claim</option>
           </select>
         </div>
         <div>
@@ -162,7 +163,7 @@ export function AddJobForm({
               onClick={() => setFrequency(f.value)}
               className={`rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors ${
                 frequency === f.value
-                  ? "border-accent bg-accent-soft text-accent-ink"
+                  ? "border-ink bg-canvas text-ink"
                   : "border-line bg-white text-ink-soft"
               }`}
             >
@@ -184,7 +185,7 @@ export function AddJobForm({
                 aria-pressed={days.includes(d)}
                 className={`h-10 flex-1 rounded-lg border text-sm font-semibold transition-colors ${
                   days.includes(d)
-                    ? "border-accent bg-accent text-white"
+                    ? "border-ink bg-ink text-white"
                     : "border-line bg-white text-ink-soft"
                 }`}
               >
@@ -235,7 +236,7 @@ export function AddJobForm({
                 type="button"
                 key={r}
                 onClick={() => setReminders((prev) => prev.filter((x) => x !== r))}
-                className="rounded-full bg-accent-soft px-3 py-1 text-sm font-medium text-accent-ink"
+                className="rounded-full bg-canvas px-3 py-1 text-sm font-medium text-ink"
               >
                 {r} ✕
               </button>
@@ -272,7 +273,7 @@ export function AddJobForm({
         <button
           type="submit"
           disabled={busy}
-          className="flex-1 rounded-xl bg-accent py-3 font-semibold text-white disabled:opacity-50"
+          className="flex-1 rounded-xl bg-ink py-3 font-semibold text-white disabled:opacity-50"
         >
           {busy ? "Adding…" : "Add job"}
         </button>

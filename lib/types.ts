@@ -69,6 +69,16 @@ export interface JobSwap {
   decided_at: string | null;
 }
 
+/** One member taking an unowned "pool" job for a day. */
+export interface JobClaim {
+  id: string;
+  household_id: string;
+  job_id: string;
+  due_date: string;
+  member_id: string;
+  created_at: string;
+}
+
 export interface ShoppingItem {
   id: string;
   household_id: string;
@@ -76,6 +86,7 @@ export interface ShoppingItem {
   category: string;
   added_by: string | null;
   checked: boolean;
+  for_meal: string | null;
   created_at: string;
 }
 
@@ -84,6 +95,7 @@ export interface DinnerSlot {
   weekday: number;
   cook_id: string | null;
   meal: string | null;
+  ingredients: string[];
 }
 
 export interface CoinEntry {

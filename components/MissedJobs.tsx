@@ -181,7 +181,7 @@ export function MissedJobs({
               key={m}
               onClick={() => setMode(m)}
               className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-colors ${
-                mode === m ? "bg-accent text-white" : "text-ink-soft"
+                mode === m ? "bg-ink text-white" : "text-ink-soft"
               }`}
             >
               {m === "today" ? "Today" : "This week"}

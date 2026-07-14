@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { JobSwap } from "./types";
+import type { JobClaim, JobSwap } from "./types";
 
 /** One completed, unpaid job — a line a parent can pay at Payday. */
 export interface PayLine {
@@ -53,16 +53,18 @@ export async function fetchDoneUnpaid(
   if (startISO) query = query.gte("due_date", startISO);
   if (endISO) query = query.lte("due_date", endISO);
 
-  const [logsRes, swapsRes] = await Promise.all([
+  const [logsRes, swapsRes, claimsRes] = await Promise.all([
     query,
     supabase
       .from("job_swaps")
       .select("*")
       .eq("household_id", householdId)
       .eq("status", "accepted"),
+    supabase.from("job_claims").select("*").eq("household_id", householdId),
   ]);
 
   const swaps = (swapsRes.data ?? []) as JobSwap[];
+  const claims = (claimsRes.data ?? []) as JobClaim[];
 
   const lines: PayLine[] = [];
   for (const row of (logsRes.data ?? []) as LogRow[]) {
@@ -73,7 +75,11 @@ export async function fetchDoneUnpaid(
     const swap = swaps.find(
       (s) => s.job_id === row.job_id && s.due_date === row.due_date,
     );
-    const ownerId = swap ? swap.to_member : job.owner_id;
+    const claim = claims.find(
+      (c) => c.job_id === row.job_id && c.due_date === row.due_date,
+    );
+    // Follows the work: swap accepter, else pool claimer, else the owner.
+    const ownerId = swap ? swap.to_member : claim ? claim.member_id : job.owner_id;
     if (!ownerId || job.coin_value <= 0) continue;
 
     lines.push({

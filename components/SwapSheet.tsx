@@ -78,7 +78,7 @@ export function SwapSheet({
                       aria-pressed={toMember === c.id}
                       className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left ${
                         toMember === c.id
-                          ? "border-accent bg-accent-soft"
+                          ? "border-ink bg-canvas"
                           : "border-line bg-white"
                       }`}
                     >
@@ -116,7 +116,7 @@ export function SwapSheet({
             <button
               onClick={submit}
               disabled={busy || !toMember || tooMuch}
-              className="w-full rounded-xl bg-accent py-3 font-semibold text-white disabled:opacity-50"
+              className="w-full rounded-xl bg-ink py-3 font-semibold text-white disabled:opacity-50"
             >
               {busy
                 ? "Offering…"

@@ -33,6 +33,6 @@ export const inputClass =
   "w-full rounded-xl border border-line bg-white px-4 py-3 text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none";
 
 export const buttonClass =
-  "w-full rounded-xl bg-accent px-4 py-3 font-semibold text-white transition-opacity active:opacity-80 disabled:opacity-50";
+  "w-full rounded-xl bg-ink px-4 py-3 font-semibold text-white transition-opacity active:opacity-80 disabled:opacity-50";
 
 export const labelClass = "mb-1.5 block text-sm font-medium text-ink-soft";
