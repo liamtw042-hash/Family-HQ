@@ -4,7 +4,10 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { inputClass, labelClass } from "@/components/AuthShell";
 import { FREQUENCIES, JOB_CATEGORIES, WEEKDAY_INITIAL } from "@/lib/constants";
-import type { Frequency, Job, Profile } from "@/lib/types";
+import { todayISO } from "@/lib/dates";
+import type { Frequency, Job, Profile, RotationEvery } from "@/lib/types";
+
+const TURNS = "__turns__";
 
 export function AddJobForm({
   householdId,
@@ -25,7 +28,8 @@ export function AddJobForm({
   const [frequency, setFrequency] = useState<Frequency>("daily");
   const [days, setDays] = useState<number[]>([]);
   const [dueTime, setDueTime] = useState("");
-  const [coinValue, setCoinValue] = useState("0");
+  const [turnOrder, setTurnOrder] = useState<string[]>([]);
+  const [rotationEvery, setRotationEvery] = useState<RotationEvery>("due");
   const [reminders, setReminders] = useState<string[]>([]);
   const [newReminder, setNewReminder] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +39,13 @@ export function AddJobForm({
     setDays((prev) =>
       prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort(),
     );
+  }
+
+  const takingTurns = ownerId === TURNS;
+
+  // Tap people in the order they take turns; tap again to take them out.
+  function toggleTurn(id: string) {
+    setTurnOrder((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
   function addReminder() {
@@ -54,6 +65,10 @@ export function AddJobForm({
       setError("Pick at least one day.");
       return;
     }
+    if (takingTurns && turnOrder.length < 2) {
+      setError("Pick at least two people to take turns.");
+      return;
+    }
     setBusy(true);
     setError(null);
 
@@ -63,12 +78,14 @@ export function AddJobForm({
         household_id: householdId,
         title: title.trim(),
         description: description.trim() || null,
-        owner_id: ownerId || null,
+        owner_id: takingTurns ? null : ownerId || null,
+        rotation: takingTurns ? turnOrder : [],
+        rotation_every: rotationEvery,
+        rotation_start: takingTurns ? todayISO() : null,
         category,
         frequency,
         days: frequency === "custom" ? days : [],
         due_time: dueTime || null,
-        coin_value: Math.max(0, Math.floor(Number(coinValue) || 0)),
         reminder_times: reminders,
         active: true,
       })
@@ -131,7 +148,8 @@ export function AddJobForm({
                 {m.name}
               </option>
             ))}
-            <option value="">In the pool — anyone can claim</option>
+            <option value={TURNS}>Take turns</option>
+            <option value="">In the pool, anyone can claim</option>
           </select>
         </div>
         <div>
@@ -152,6 +170,62 @@ export function AddJobForm({
           </select>
         </div>
       </div>
+
+      {takingTurns && (
+        <div className="space-y-3 rounded-xl bg-canvas p-3">
+          <div>
+            <span className={labelClass}>Who takes turns? Tap in order.</span>
+            <div className="flex flex-wrap gap-2">
+              {members.map((m) => {
+                const pos = turnOrder.indexOf(m.id);
+                return (
+                  <button
+                    type="button"
+                    key={m.id}
+                    onClick={() => toggleTurn(m.id)}
+                    aria-pressed={pos !== -1}
+                    className={`rounded-full border px-3.5 py-1.5 text-sm font-medium ${
+                      pos !== -1 ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-soft"
+                    }`}
+                  >
+                    {pos !== -1 ? `${pos + 1}. ` : ""}
+                    {m.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <span className={labelClass}>Next person&rsquo;s turn</span>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { value: "due", label: "Every time it's due" },
+                  { value: "week", label: "Every week" },
+                ] as { value: RotationEvery; label: string }[]
+              ).map((o) => (
+                <button
+                  type="button"
+                  key={o.value}
+                  onClick={() => setRotationEvery(o.value)}
+                  className={`rounded-xl border px-3 py-2.5 text-sm font-medium ${
+                    rotationEvery === o.value
+                      ? "border-ink bg-white text-ink"
+                      : "border-line bg-white text-ink-soft"
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {turnOrder.length > 0 && (
+            <p className="text-sm text-ink-soft">
+              {members.find((m) => m.id === turnOrder[0])?.name} goes first, starting today.
+            </p>
+          )}
+        </div>
+      )}
 
       <div>
         <span className={labelClass}>How often?</span>
@@ -196,33 +270,17 @@ export function AddJobForm({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={labelClass} htmlFor="dueTime">
-            Done by <span className="font-normal text-ink-faint">(optional)</span>
-          </label>
-          <input
-            id="dueTime"
-            type="time"
-            value={dueTime}
-            onChange={(e) => setDueTime(e.target.value)}
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label className={labelClass} htmlFor="coinValue">
-            Coins
-          </label>
-          <input
-            id="coinValue"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            value={coinValue}
-            onChange={(e) => setCoinValue(e.target.value)}
-            className={inputClass}
-          />
-        </div>
+      <div>
+        <label className={labelClass} htmlFor="dueTime">
+          Done by <span className="font-normal text-ink-faint">(optional)</span>
+        </label>
+        <input
+          id="dueTime"
+          type="time"
+          value={dueTime}
+          onChange={(e) => setDueTime(e.target.value)}
+          className={inputClass}
+        />
       </div>
 
       <div>

@@ -193,8 +193,7 @@ export function MissedJobs({
       {ready && missed.length === 0 && (
         <EmptyState
           title={`Nothing missed ${noun}`}
-          body="Everything due has been done. Pay it out when you're ready."
-          action={{ href: "/payday", label: "Go to Payday" }}
+          body="Everything due has been done."
         />
       )}
 

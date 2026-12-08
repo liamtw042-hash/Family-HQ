@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useHousehold } from "@/components/household-context";
 import { Avatar } from "@/components/Avatar";
@@ -10,13 +10,10 @@ import { PoolSection } from "@/components/PoolSection";
 import { SettingsSheet } from "@/components/SettingsSheet";
 import { greeting, todayISO, weekday, formatTime } from "@/lib/dates";
 import { WEEKDAY_LONG } from "@/lib/constants";
-import { useDay, useDinner, usePrivileges, useShopping, useSupabase } from "@/lib/hooks";
-import { coinsLabel } from "@/lib/swaps";
-import { fetchDoneUnpaid } from "@/lib/coins";
+import { useDay, useDinner, useShopping } from "@/lib/hooks";
 
 export function ParentHome() {
   const { profile, household, members } = useHousehold();
-  const supabase = useSupabase();
   const today = todayISO();
 
   const { loaded, dayJobs, mine, pool, settledSwaps, toggle, claim } = useDay(
@@ -24,27 +21,13 @@ export function ParentHome() {
     profile.id,
     today,
   );
-  const { privileges, pendingRequests, decide } = usePrivileges(household.id, profile.id);
   const { tonight } = useDinner(household.id);
   const { unchecked } = useShopping(household.id, profile.id);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [pendingTotal, setPendingTotal] = useState(0);
 
   const nameOf = (id: string | null) => members.find((m) => m.id === id)?.name ?? "someone";
   const titleOf = (jobId: string) => dayJobs.find((d) => d.job.id === jobId)?.job.title ?? "a job";
-
-  const doneCount = dayJobs.filter((d) => d.done).length;
-  useEffect(() => {
-    let cancelled = false;
-    fetchDoneUnpaid(supabase, household.id).then((lines) => {
-      if (!cancelled) setPendingTotal(lines.reduce((s, l) => s + l.coinValue, 0));
-    });
-    return () => {
-      cancelled = true;
-    };
-    // Re-check whenever a job gets ticked/unticked (which changes what's owed).
-  }, [supabase, household.id, doneCount, settledSwaps.length]);
 
   // The house today: one row per person who actually has jobs on, in member order.
   const house = useMemo(() => {
@@ -104,55 +87,6 @@ export function ParentHome() {
           </svg>
         </button>
       </header>
-
-      {/* 1 — Needs you: the only loud thing, and only when there's something */}
-      <section className="mt-5 px-5">
-        {pendingRequests.length === 0 ? (
-          <p className="text-lg font-semibold text-ink">
-            Needs you{" "}
-            <span className="font-normal text-ink-faint">— nothing right now</span>
-          </p>
-        ) : (
-          <>
-            <h2 className="text-lg font-semibold text-ink">Needs you</h2>
-            <ul className="mt-2.5 space-y-2.5">
-              {pendingRequests.map((req) => {
-                const priv = privileges.find((p) => p.id === req.privilege_id);
-                const who = members.find((m) => m.id === req.member_id);
-                return (
-                  <li key={req.id}>
-                    <Card className="p-4">
-                      <div className="flex items-center gap-3">
-                        {who && <Avatar name={who.name} color={who.color} size="sm" />}
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium">{priv?.title ?? "Privilege"}</p>
-                          <p className="text-sm text-ink-soft">
-                            {who?.name ?? "Someone"} wants to spend {priv?.cost ?? 0} coins
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex gap-2.5">
-                        <button
-                          onClick={() => decide(req.id, false)}
-                          className="flex-1 rounded-xl border border-line py-2.5 text-sm font-semibold text-ink-soft"
-                        >
-                          Decline
-                        </button>
-                        <button
-                          onClick={() => decide(req.id, true)}
-                          className="flex-1 rounded-xl bg-ink py-2.5 text-sm font-semibold text-white"
-                        >
-                          Approve
-                        </button>
-                      </div>
-                    </Card>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
-      </section>
 
       {/* Yours — a parent's own jobs, same tick-list the kids get */}
       {mine.length > 0 && (
@@ -276,17 +210,10 @@ export function ParentHome() {
         {settledSwaps.map((s) => (
           <div key={s.id} className="py-[3px] text-[13px] text-ink-faint">
             {nameOf(s.from_member)}&rsquo;s {titleOf(s.job_id)} → {nameOf(s.to_member)}
-            {s.coins > 0 ? ` · ${coinsLabel(s.coins)}` : ""}
           </div>
         ))}
-        {pendingTotal > 0 ? (
-          <Link href="/payday" className="block py-[3px] text-[13px] text-ink-faint">
-            {pendingTotal} coins pending payment
-          </Link>
-        ) : (
-          settledSwaps.length === 0 && (
-            <div className="py-[3px] text-[13px] text-ink-faint">All caught up.</div>
-          )
+        {settledSwaps.length === 0 && (
+          <div className="py-[3px] text-[13px] text-ink-faint">No swaps today.</div>
         )}
         <Link
           href="/week"

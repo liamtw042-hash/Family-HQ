@@ -10,8 +10,7 @@ import { NotificationSettings } from "@/components/NotificationSettings";
 import { SwapSheet } from "@/components/SwapSheet";
 import { greeting, todayISO, weekday } from "@/lib/dates";
 import { WEEKDAY_LONG } from "@/lib/constants";
-import { useCoins, useDay, useDinner, useShopping } from "@/lib/hooks";
-import { coinsLabel } from "@/lib/swaps";
+import { useDay, useDinner, useShopping } from "@/lib/hooks";
 import type { Job } from "@/lib/types";
 
 export function KidToday() {
@@ -31,7 +30,6 @@ export function KidToday() {
     decideSwap,
     claim,
   } = useDay(household.id, profile.id, today);
-  const { balance, pendingCoins } = useCoins(household.id, profile.id);
   const { tonight } = useDinner(household.id);
   const { unchecked } = useShopping(household.id, profile.id);
 
@@ -73,23 +71,6 @@ export function KidToday() {
         </p>
       </header>
 
-      <Link href="/coins" className="mt-3 block px-5">
-        <Card className="px-5 py-4">
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm font-medium text-ink-soft">Your coins</span>
-            <span className="text-2xl font-semibold tabular-nums">
-              {balance}
-              <span className="ml-1.5 text-base font-normal text-ink-soft">coins</span>
-            </span>
-          </div>
-          {pendingCoins > 0 && (
-            <p className="mt-1 text-sm text-ink-soft">
-              {pendingCoins} coins pending — not paid yet
-            </p>
-          )}
-        </Card>
-      </Link>
-
       {offersToMe.length > 0 && (
         <>
           <SectionLabel>Offers for you</SectionLabel>
@@ -98,13 +79,7 @@ export function KidToday() {
               <li key={offer.id}>
                 <Card className="p-4">
                   <p className="font-medium">
-                    {offer.coins > 0
-                      ? `${nameOf(offer.from_member)} will pay you ${coinsLabel(
-                          offer.coins,
-                        )} to do ${titleOf(offer.job_id)}.`
-                      : `${nameOf(offer.from_member)} has asked you to do ${titleOf(
-                          offer.job_id,
-                        )}.`}
+                    {nameOf(offer.from_member)} has asked you to do {titleOf(offer.job_id)}.
                   </p>
                   <p className="mt-0.5 text-sm text-ink-soft">
                     Today only. The job stays theirs from tomorrow.
@@ -146,7 +121,7 @@ export function KidToday() {
               members={members}
               color={profile.color}
               canOffer={
-                item.job.owner_id === profile.id && !item.swap && !item.done && others.length > 0
+                item.ownerId === profile.id && !item.swap && !item.done && others.length > 0
               }
               onToggle={() => toggle(item)}
               onOffer={() => setSwapping(item.job)}
@@ -167,17 +142,13 @@ export function KidToday() {
               .map((s) => (
                 <SwapLine
                   key={s.id}
-                  text={`${nameOf(s.from_member)}'s ${titleOf(s.job_id)} → ${nameOf(
-                    s.to_member,
-                  )}${s.coins > 0 ? ` (${coinsLabel(s.coins)})` : ""}`}
+                  text={`${nameOf(s.from_member)}'s ${titleOf(s.job_id)} → ${nameOf(s.to_member)}`}
                 />
               ))}
             {offersFromMe.map((s) => (
               <SwapLine
                 key={s.id}
-                text={`${nameOf(s.from_member)}'s ${titleOf(s.job_id)} → ${nameOf(
-                  s.to_member,
-                )}${s.coins > 0 ? ` (${coinsLabel(s.coins)})` : ""} · waiting`}
+                text={`${nameOf(s.from_member)}'s ${titleOf(s.job_id)} → ${nameOf(s.to_member)} · waiting`}
               />
             ))}
           </Card>
@@ -233,8 +204,7 @@ export function KidToday() {
         <SwapSheet
           job={swapping}
           candidates={others}
-          balance={balance}
-          onOffer={(toMember, coins) => offerSwap(swapping.id, toMember, coins)}
+          onOffer={(toMember) => offerSwap(swapping.id, toMember)}
           onClose={() => setSwapping(null)}
         />
       )}

@@ -1,13 +1,27 @@
-export type Role = "parent" | "child";
+export type Role = "parent" | "child" | "kitchen";
 export type Frequency = "daily" | "weekdays" | "weekends" | "custom";
 export type JobStatus = "todo" | "in_progress" | "done" | "skipped" | "excused";
-export type RequestStatus = "pending" | "approved" | "declined";
 export type SwapStatus = "offered" | "accepted" | "declined" | "expired";
+export type RotationEvery = "due" | "week";
+export type PetKind = "fed_am" | "fed_pm" | "walked";
 
 export interface Household {
   id: string;
   name: string;
   join_code: string;
+  timezone: string;
+  pet_name: string;
+  /** Collection day, 0 = Sunday. Bins go out the night before. Null = not set. */
+  bin_day: number | null;
+  bin_weekly: string;
+  bin_alt_a: string;
+  bin_alt_b: string;
+  /** Any collection date on which bin_alt_a went out. */
+  bin_alt_anchor: string | null;
+  solar_threshold_w: number;
+  location_name: string;
+  location_lat: number;
+  location_lon: number;
   created_at: string;
 }
 
@@ -33,7 +47,11 @@ export interface Job {
   days: number[];
   due_time: string | null;
   reminder_times: string[];
-  coin_value: number;
+  /** People who take turns at this job, in order. Empty = a fixed owner (or the pool). */
+  rotation: string[];
+  /** "due": the turn moves on every time it's due. "week": it moves on each Monday. */
+  rotation_every: RotationEvery;
+  rotation_start: string | null;
   active: boolean;
   created_at: string;
 }
@@ -46,15 +64,13 @@ export interface JobLog {
   status: JobStatus;
   completed_at: string | null;
   completed_by: string | null;
-  paid_at: string | null;
-  coins_awarded: number | null;
   created_at: string;
 }
 
 /**
- * One kid offering a job to another for a day, with coins attached. An accepted
- * swap makes the accepter the job's owner for that day only — jobs.owner_id is
- * never touched.
+ * One kid offering a job to another for a day. An accepted swap makes the
+ * accepter the job's owner for that day only — jobs.owner_id is never touched.
+ * A parent changing whose turn it is is stored the same way.
  */
 export interface JobSwap {
   id: string;
@@ -63,7 +79,6 @@ export interface JobSwap {
   due_date: string;
   from_member: string;
   to_member: string;
-  coins: number;
   status: SwapStatus;
   created_at: string;
   decided_at: string | null;
@@ -98,33 +113,20 @@ export interface DinnerSlot {
   ingredients: string[];
 }
 
-export interface CoinEntry {
+export interface PetLog {
   id: string;
   household_id: string;
-  member_id: string;
-  delta: number;
-  reason: string;
-  created_by: string | null;
-  created_at: string;
+  log_date: string;
+  kind: PetKind;
+  done_by: string | null;
+  done_at: string;
 }
 
-export interface Privilege {
+export interface HouseholdCalendar {
   id: string;
   household_id: string;
-  title: string;
-  cost: number;
-  active: boolean;
+  name: string;
+  color: string;
+  url: string;
   created_at: string;
-}
-
-export interface PrivilegeRequest {
-  id: string;
-  household_id: string;
-  privilege_id: string;
-  member_id: string;
-  status: RequestStatus;
-  note: string | null;
-  created_at: string;
-  decided_at: string | null;
-  decided_by: string | null;
 }

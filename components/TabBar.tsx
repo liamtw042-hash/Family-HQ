@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/", label: "Today", icon: HomeIcon },
   { href: "/jobs", label: "Jobs", icon: JobsIcon },
-  { href: "/coins", label: "Coins", icon: CoinsIcon },
+  { href: "/home", label: "Home", icon: HouseIcon },
   { href: "/shopping", label: "Shopping", icon: ShoppingIcon },
   { href: "/dinner", label: "Dinner", icon: DinnerIcon },
 ];
@@ -77,12 +77,11 @@ function JobsIcon({ active }: IconProps) {
   );
 }
 
-function CoinsIcon({ active }: IconProps) {
+function HouseIcon({ active }: IconProps) {
   return (
     <svg {...base(active)}>
-      <ellipse cx="12" cy="6.5" rx="7" ry="3" />
-      <path d="M5 6.5v5c0 1.66 3.13 3 7 3s7-1.34 7-3v-5" />
-      <path d="M5 11.5v5c0 1.66 3.13 3 7 3s7-1.34 7-3v-5" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
     </svg>
   );
 }

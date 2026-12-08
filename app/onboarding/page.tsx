@@ -82,7 +82,7 @@ export default function OnboardingPage() {
       setBusy(false);
       return;
     }
-    router.replace("/");
+    router.replace(role === "kitchen" ? "/kitchen" : "/");
     router.refresh();
   }
 
@@ -194,22 +194,28 @@ export default function OnboardingPage() {
         </div>
         <div>
           <span className={labelClass}>I&rsquo;m a…</span>
-          <div className="grid grid-cols-2 gap-3">
-            {(["child", "parent"] as Role[]).map((r) => (
+          <div className="grid grid-cols-3 gap-2">
+            {(["child", "parent", "kitchen"] as Role[]).map((r) => (
               <button
                 type="button"
                 key={r}
                 onClick={() => setRole(r)}
-                className={`rounded-xl border px-4 py-3 font-medium capitalize transition-colors ${
+                className={`rounded-xl border px-2 py-3 font-medium transition-colors ${
                   role === r
                     ? "border-ink bg-canvas text-ink"
                     : "border-line bg-white text-ink-soft"
                 }`}
               >
-                {r === "child" ? "Kid" : "Parent"}
+                {r === "child" ? "Kid" : r === "parent" ? "Parent" : "Kitchen iPad"}
               </button>
             ))}
           </div>
+          {role === "kitchen" && (
+            <p className="mt-2 text-sm text-ink-soft">
+              For the screen on the kitchen wall. It can tick things off but can&rsquo;t
+              change any settings. Call it something like &ldquo;Kitchen&rdquo;.
+            </p>
+          )}
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button type="submit" disabled={busy} className={buttonClass}>

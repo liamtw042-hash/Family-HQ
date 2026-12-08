@@ -1,7 +1,7 @@
 "use client";
 
 import { formatTime } from "@/lib/dates";
-import { tickedByName, coinsLabel } from "@/lib/swaps";
+import { tickedByName } from "@/lib/swaps";
 import type { DayJob } from "@/lib/hooks";
 import type { Profile } from "@/lib/types";
 
@@ -44,21 +44,21 @@ export function JobRow({
             >
               {job.title}
             </span>
-            {(due || job.category) && (
+            {(due || job.category || job.rotation.length > 0) && (
               <span className="mt-0.5 block truncate text-sm text-ink-soft">
-                {[job.category, due && `by ${due}`].filter(Boolean).join(" · ")}
+                {[job.rotation.length > 0 && "Your turn", job.category, due && `by ${due}`]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             )}
             {swap && (
               <span className="mt-0.5 block truncate text-sm text-ink-soft">
                 Doing this for {nameOf(swap.from_member)}
-                {swap.coins > 0 ? ` · ${coinsLabel(swap.coins)}` : ""}
               </span>
             )}
             {offer && (
               <span className="mt-0.5 block truncate text-sm text-ink-soft">
-                Offered to {nameOf(offer.to_member)}
-                {offer.coins > 0 ? ` · ${coinsLabel(offer.coins)}` : ""} · waiting
+                Offered to {nameOf(offer.to_member)} · waiting
               </span>
             )}
             {ticker && (

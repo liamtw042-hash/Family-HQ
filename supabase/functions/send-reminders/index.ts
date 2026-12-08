@@ -33,6 +33,10 @@ interface Job {
   days: number[] | null;
   due_time: string | null;
   reminder_times: string[] | null;
+  rotation: string[] | null;
+  rotation_every: "due" | "week" | null;
+  rotation_start: string | null;
+  created_at: string;
 }
 
 interface Sub {
@@ -63,6 +67,36 @@ function isDue(job: Job, weekday: number): boolean {
     default:
       return false;
   }
+}
+
+// Whose turn a rotating job is on a date. Mirrors rotation_owner() in the
+// database and rotationOwnerId() in lib/rotation.ts.
+function dayNum(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / 86_400_000);
+}
+function weekdayOfDayNum(n: number): number {
+  return new Date(n * 86_400_000).getUTCDay();
+}
+function rotationOwner(job: Job, dateISO: string): string | null {
+  const people = job.rotation ?? [];
+  if (people.length === 0) return null;
+  const start = dayNum(job.rotation_start ?? job.created_at.slice(0, 10));
+  const day = dayNum(dateISO);
+  let steps = 0;
+  if (job.rotation_every === "week") {
+    const monday = (n: number) => n - ((weekdayOfDayNum(n) + 6) % 7);
+    steps = Math.round((monday(day) - monday(start)) / 7);
+  } else {
+    const [from, to, sign] = day >= start ? [start, day, 1] : [day, start, -1];
+    for (let n = from; n < to; n += 1) if (isDue(job, weekdayOfDayNum(n))) steps += sign;
+  }
+  const n = people.length;
+  return people[((steps % n) + n) % n];
+}
+
+function ownerOf(job: Job, dateISO: string): string | null {
+  return rotationOwner(job, dateISO) ?? job.owner_id;
 }
 
 // Round a "HH:MM[:SS]" wall time down to the current 5-minute slot.
@@ -137,7 +171,9 @@ async function processHousehold(
     supabase.from("profiles").select("id, name, role, wrap_time").eq("household_id", householdId),
     supabase
       .from("jobs")
-      .select("id, title, owner_id, frequency, days, due_time, reminder_times")
+      .select(
+        "id, title, owner_id, frequency, days, due_time, reminder_times, rotation, rotation_every, rotation_start, created_at",
+      )
       .eq("household_id", householdId)
       .eq("active", true),
     supabase.from("job_logs").select("job_id, status").eq("household_id", householdId).eq("due_date", dateISO),
@@ -161,8 +197,9 @@ async function processHousehold(
 
   // --- Kid reminders --------------------------------------------------------
   for (const job of jobs) {
-    if (!job.owner_id) continue;
-    const owner = members.get(job.owner_id);
+    const ownerId = ownerOf(job, dateISO);
+    if (!ownerId) continue;
+    const owner = members.get(ownerId);
     if (!owner || owner.role !== "child") continue; // parents are never reminded
     if (!isDue(job, weekday)) continue;
     if (!(job.reminder_times ?? []).some((t) => slotOf(t) === slot)) continue;
@@ -182,11 +219,11 @@ async function processHousehold(
     if (subs.length === 0) continue;
 
     const undone = jobs.filter(
-      (j) => j.owner_id && isDue(j, weekday) && !doneJobIds.has(j.id),
+      (j) => ownerOf(j, dateISO) && isDue(j, weekday) && !doneJobIds.has(j.id),
     );
     const body = undone.length
       ? `Not done: ${undone
-          .map((j) => `${j.title} (${members.get(j.owner_id!)?.name ?? "—"})`)
+          .map((j) => `${j.title} (${members.get(ownerOf(j, dateISO)!)?.name ?? "—"})`)
           .join(", ")}`
       : "Everything got done today.";
     for (const sub of subs) {

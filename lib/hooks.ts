@@ -16,16 +16,12 @@ import { useRealtime, upsertById, newId, type ChangePayload } from "@/lib/realti
 import { isDueToday, weekday } from "@/lib/dates";
 import { WEEKDAY_LONG } from "@/lib/constants";
 import { effectiveOwnerId, acceptedSwapFor, openOfferFor } from "@/lib/swaps";
-import { fetchDoneUnpaid, fetchPendingCoins, type PayLine } from "@/lib/coins";
 import type {
-  CoinEntry,
   DinnerSlot,
   Job,
   JobClaim,
   JobLog,
   JobSwap,
-  Privilege,
-  PrivilegeRequest,
   ShoppingItem,
 } from "@/lib/types";
 
@@ -324,8 +320,6 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
           household_id: householdId,
           job_id: item.job.id,
           due_date: dateISO,
-          paid_at: null,
-          coins_awarded: null,
           created_at: new Date().toISOString(),
         }),
         status: item.done ? "todo" : "done",
@@ -350,14 +344,13 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
     [supabase, householdId, dateISO, memberId, logs],
   );
 
-  /** Offer one of your jobs to someone else, with coins attached (0 is fine). */
+  /** Offer the job that's yours today to someone else. */
   const offerSwap = useCallback(
-    async (jobId: string, toMember: string, coins: number) => {
+    async (jobId: string, toMember: string) => {
       const { error } = await supabase.rpc("offer_swap", {
         p_job_id: jobId,
         p_due_date: dateISO,
         p_to_member: toMember,
-        p_coins: coins,
       });
       // The row arrives over Realtime; no optimistic insert to unwind.
       return error?.message ?? null;
@@ -365,7 +358,7 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
     [supabase, dateISO],
   );
 
-  /** Take on (or turn down) a job you were offered. Coins move on accept. */
+  /** Take on (or turn down) a job you were offered. */
   const decideSwap = useCallback(
     async (swapId: string, accept: boolean) => {
       const previous = swaps;
@@ -389,8 +382,7 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
     [supabase, swaps],
   );
 
-  // Take an unowned job from the pool. It becomes yours for the day and pays
-  // out at Payday like anything else.
+  // Take an unowned job from the pool. It becomes yours for the day.
   const claim = useCallback(
     async (jobId: string): Promise<string | null> => {
       const optimistic: JobClaim = {
@@ -415,6 +407,31 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
     [supabase, householdId, dateISO, memberId],
   );
 
+  /**
+   * Parent only: give today's turn of a job to someone else. Handing it back to
+   * whoever it belonged to undoes the change. The swap row arrives over Realtime.
+   */
+  const setTurn = useCallback(
+    async (jobId: string, memberId: string): Promise<string | null> => {
+      const { error } = await supabase.rpc("set_turn", {
+        p_job_id: jobId,
+        p_due_date: dateISO,
+        p_member: memberId,
+      });
+      if (error) return error.message;
+      // A removed swap is a DELETE, which Realtime may not carry the date for;
+      // re-read today's swaps so the screen is right either way.
+      const { data } = await supabase
+        .from("job_swaps")
+        .select("*")
+        .eq("household_id", householdId)
+        .eq("due_date", dateISO);
+      setSwaps((data ?? []) as JobSwap[]);
+      return null;
+    },
+    [supabase, householdId, dateISO],
+  );
+
   return {
     loaded,
     dayJobs,
@@ -427,301 +444,8 @@ export function useDay(householdId: string, memberId: string, dateISO: string) {
     offerSwap,
     decideSwap,
     claim,
+    setTurn,
   };
-}
-
-// ---------------------------------------------------------------------------
-// Coins
-// ---------------------------------------------------------------------------
-
-export function useCoins(householdId: string, memberId: string) {
-  const supabase = useSupabase();
-  const [ledger, setLedger] = useState<CoinEntry[]>([]);
-  const [pendingCoins, setPendingCoins] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const channel = useChannelName(`coins-${householdId}`);
-
-  const loadPending = useCallback(async () => {
-    setPendingCoins(await fetchPendingCoins(supabase, householdId, memberId));
-  }, [supabase, householdId, memberId]);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const { data } = await supabase
-        .from("coin_ledger")
-        .select("*")
-        .eq("household_id", householdId)
-        .order("created_at", { ascending: false });
-      if (cancelled) return;
-      setLedger((data ?? []) as CoinEntry[]);
-      setLoaded(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [supabase, householdId]);
-
-  useEffect(() => {
-    loadPending();
-  }, [loadPending]);
-
-  useRealtime(
-    channel,
-    [
-      {
-        table: "coin_ledger",
-        filter: `household_id=eq.${householdId}`,
-        onChange: (payload: ChangePayload) => {
-          if (payload.eventType !== "INSERT") return; // the ledger is append-only
-          setLedger((prev) => upsertById(prev, payload.new as CoinEntry));
-        },
-      },
-      {
-        // A tick, a swap or a Payday stamp all change what's owed.
-        table: "job_logs",
-        filter: `household_id=eq.${householdId}`,
-        onChange: () => loadPending(),
-      },
-      {
-        table: "job_swaps",
-        filter: `household_id=eq.${householdId}`,
-        onChange: () => loadPending(),
-      },
-    ],
-    [householdId, loadPending],
-  );
-
-  const balances = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const entry of ledger) {
-      map.set(entry.member_id, (map.get(entry.member_id) ?? 0) + entry.delta);
-    }
-    return map;
-  }, [ledger]);
-
-  const balance = balances.get(memberId) ?? 0;
-
-  /** Parent-only: a manual add or take-away. RLS turns a kid's attempt down. */
-  const adjust = useCallback(
-    async (targetId: string, delta: number, reason: string, createdBy: string) => {
-      const id = newId();
-      const optimistic: CoinEntry = {
-        id,
-        household_id: householdId,
-        member_id: targetId,
-        delta,
-        reason,
-        created_by: createdBy,
-        created_at: new Date().toISOString(),
-      };
-      setLedger((prev) => [optimistic, ...prev]);
-      const { error } = await supabase.from("coin_ledger").insert({
-        id,
-        household_id: householdId,
-        member_id: targetId,
-        delta,
-        reason,
-        created_by: createdBy,
-      });
-      if (error) setLedger((prev) => prev.filter((e) => e.id !== id));
-    },
-    [supabase, householdId],
-  );
-
-  return { ledger, balances, balance, pendingCoins, loaded, adjust };
-}
-
-// ---------------------------------------------------------------------------
-// Privileges + requests
-// ---------------------------------------------------------------------------
-
-export function usePrivileges(householdId: string, memberId: string) {
-  const supabase = useSupabase();
-  const [privileges, setPrivileges] = useState<Privilege[]>([]);
-  const [requests, setRequests] = useState<PrivilegeRequest[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const channel = useChannelName(`privileges-${householdId}`);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const [privRes, reqRes] = await Promise.all([
-        supabase
-          .from("privileges")
-          .select("*")
-          .eq("household_id", householdId)
-          .order("created_at", { ascending: true }),
-        supabase.from("privilege_requests").select("*").eq("household_id", householdId),
-      ]);
-      if (cancelled) return;
-      setPrivileges((privRes.data ?? []) as Privilege[]);
-      setRequests((reqRes.data ?? []) as PrivilegeRequest[]);
-      setLoaded(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [supabase, householdId]);
-
-  useRealtime(
-    channel,
-    [
-      {
-        table: "privileges",
-        filter: `household_id=eq.${householdId}`,
-        onChange: (payload: ChangePayload) => {
-          if (payload.eventType === "DELETE") {
-            const oldId = (payload.old as { id?: string }).id;
-            if (oldId) setPrivileges((prev) => prev.filter((p) => p.id !== oldId));
-          } else {
-            setPrivileges((prev) => upsertById(prev, payload.new as Privilege));
-          }
-        },
-      },
-      {
-        table: "privilege_requests",
-        filter: `household_id=eq.${householdId}`,
-        onChange: (payload: ChangePayload) => {
-          if (payload.eventType === "DELETE") {
-            const oldId = (payload.old as { id?: string }).id;
-            if (oldId) setRequests((prev) => prev.filter((r) => r.id !== oldId));
-          } else {
-            setRequests((prev) => upsertById(prev, payload.new as PrivilegeRequest));
-          }
-        },
-      },
-    ],
-    [householdId],
-  );
-
-  const pendingRequests = useMemo(
-    () => requests.filter((r) => r.status === "pending"),
-    [requests],
-  );
-
-  const request = useCallback(
-    async (privilegeId: string) => {
-      const id = newId();
-      const optimistic: PrivilegeRequest = {
-        id,
-        household_id: householdId,
-        privilege_id: privilegeId,
-        member_id: memberId,
-        status: "pending",
-        note: null,
-        created_at: new Date().toISOString(),
-        decided_at: null,
-        decided_by: null,
-      };
-      setRequests((prev) => [...prev, optimistic]);
-      const { error } = await supabase.from("privilege_requests").insert({
-        id,
-        household_id: householdId,
-        privilege_id: privilegeId,
-        member_id: memberId,
-      });
-      if (error) setRequests((prev) => prev.filter((r) => r.id !== id));
-    },
-    [supabase, householdId, memberId],
-  );
-
-  const decide = useCallback(
-    async (requestId: string, approve: boolean) => {
-      const previous = requests;
-      setRequests((prev) => prev.filter((r) => r.id !== requestId)); // optimistic
-      const { error } = await supabase.rpc("decide_request", {
-        p_request_id: requestId,
-        p_approve: approve,
-        p_note: null,
-      });
-      if (error) setRequests(previous);
-    },
-    [supabase, requests],
-  );
-
-  const addPrivilege = useCallback(
-    async (title: string, cost: number) => {
-      const { data, error } = await supabase
-        .from("privileges")
-        .insert({ household_id: householdId, title, cost })
-        .select()
-        .single();
-      if (!error && data) setPrivileges((prev) => upsertById(prev, data as Privilege));
-    },
-    [supabase, householdId],
-  );
-
-  const togglePrivilege = useCallback(
-    async (priv: Privilege) => {
-      setPrivileges((prev) =>
-        prev.map((p) => (p.id === priv.id ? { ...p, active: !p.active } : p)),
-      );
-      const { error } = await supabase
-        .from("privileges")
-        .update({ active: !priv.active })
-        .eq("id", priv.id);
-      if (error) {
-        setPrivileges((prev) =>
-          prev.map((p) => (p.id === priv.id ? { ...p, active: priv.active } : p)),
-        );
-      }
-    },
-    [supabase],
-  );
-
-  const removePrivilege = useCallback(
-    async (priv: Privilege) => {
-      let snapshot: Privilege[] = [];
-      setPrivileges((prev) => {
-        snapshot = prev;
-        return prev.filter((p) => p.id !== priv.id);
-      });
-      const { error } = await supabase.from("privileges").delete().eq("id", priv.id);
-      if (error) setPrivileges(snapshot);
-    },
-    [supabase],
-  );
-
-  return {
-    privileges,
-    requests,
-    pendingRequests,
-    loaded,
-    request,
-    decide,
-    addPrivilege,
-    togglePrivilege,
-    removePrivilege,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Payday
-// ---------------------------------------------------------------------------
-
-/** Done-but-unpaid jobs in a window, pointed at whoever actually did them. */
-export function usePayLines(householdId: string, startISO: string, endISO: string) {
-  const supabase = useSupabase();
-  const [lines, setLines] = useState<PayLine[]>([]);
-  const [loaded, setLoaded] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoaded(false);
-    setLines(await fetchDoneUnpaid(supabase, householdId, startISO, endISO));
-    setLoaded(true);
-  }, [supabase, householdId, startISO, endISO]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const drop = useCallback((logIds: string[]) => {
-    const gone = new Set(logIds);
-    setLines((prev) => prev.filter((l) => !gone.has(l.logId)));
-  }, []);
-
-  return { lines, loaded, reload: load, drop };
 }
 
 // ---------------------------------------------------------------------------

@@ -17,8 +17,12 @@ interface HouseholdValue {
   user: User;
   profile: Profile;
   household: Household;
+  /** The people in the house. The kitchen screen is a member, but not a person. */
   members: Profile[];
   isParent: boolean;
+  isKitchen: boolean;
+  /** Re-read the household row after a parent changes its settings. */
+  refreshHousehold: () => Promise<void>;
   refreshMembers: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -37,6 +41,10 @@ function FullScreen({ children }: { children: React.ReactNode }) {
       {children}
     </div>
   );
+}
+
+function people(rows: Profile[]): Profile[] {
+  return rows.filter((m) => m.role !== "kitchen");
 }
 
 export function HouseholdProvider({ children }: { children: React.ReactNode }) {
@@ -85,7 +93,7 @@ export function HouseholdProvider({ children }: { children: React.ReactNode }) {
       user,
       profile,
       household: household ?? null,
-      members: members ?? [],
+      members: people(members ?? []),
     });
   }, [supabase, router]);
 
@@ -101,7 +109,17 @@ export function HouseholdProvider({ children }: { children: React.ReactNode }) {
       .select("*")
       .eq("household_id", state.profile.household_id)
       .order("created_at", { ascending: true });
-    setState((s) => ({ ...s, members: data ?? s.members }));
+    setState((s) => ({ ...s, members: data ? people(data) : s.members }));
+  }, [supabase, state.profile]);
+
+  const refreshHousehold = useCallback(async () => {
+    if (!state.profile) return;
+    const { data } = await supabase
+      .from("households")
+      .select("*")
+      .eq("id", state.profile.household_id)
+      .single();
+    if (data) setState((s) => ({ ...s, household: data as Household }));
   }, [supabase, state.profile]);
 
   const signOut = useCallback(async () => {
@@ -130,10 +148,19 @@ export function HouseholdProvider({ children }: { children: React.ReactNode }) {
           const row = payload.new as Profile;
           setState((s) => ({
             ...s,
-            members: upsertById(s.members, row).sort((a, b) =>
+            members: people(upsertById(s.members, row)).sort((a, b) =>
               a.created_at.localeCompare(b.created_at),
             ),
           }));
+        },
+      },
+      {
+        // Settings a parent changes (bins, dog's name, solar) reach every screen.
+        table: "households",
+        filter: householdId ? `id=eq.${householdId}` : undefined,
+        onChange: (payload: ChangePayload) => {
+          if (!householdId || payload.eventType !== "UPDATE") return;
+          setState((s) => ({ ...s, household: payload.new as Household }));
         },
       },
     ],
@@ -167,6 +194,8 @@ export function HouseholdProvider({ children }: { children: React.ReactNode }) {
         household: state.household,
         members: state.members,
         isParent: state.profile.role === "parent",
+        isKitchen: state.profile.role === "kitchen",
+        refreshHousehold,
         refreshMembers,
         signOut,
       }}

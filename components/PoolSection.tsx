@@ -1,10 +1,10 @@
 "use client";
 
 import { SectionLabel } from "@/components/ui";
-import { coinsLabel } from "@/lib/swaps";
+import { formatTime } from "@/lib/dates";
 import type { DayJob } from "@/lib/hooks";
 
-/** Unowned jobs anyone can claim for the coins. Hidden when the pool is empty. */
+/** Unowned jobs anyone can take on. Hidden when the pool is empty. */
 export function PoolSection({
   pool,
   onClaim,
@@ -23,7 +23,11 @@ export function PoolSection({
             <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-card">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{d.job.title}</p>
-                <p className="text-sm text-ink-soft">worth {coinsLabel(d.job.coin_value)}</p>
+                <p className="text-sm text-ink-soft">
+                  {[d.job.category, d.job.due_time && `by ${formatTime(d.job.due_time)}`]
+                    .filter(Boolean)
+                    .join(" · ") || "Anyone can take this"}
+                </p>
               </div>
               <button
                 onClick={() => onClaim(d.job.id)}

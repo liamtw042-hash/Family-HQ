@@ -101,25 +101,8 @@ export default function WeekPage() {
 
           <SectionLabel>Claimed</SectionLabel>
           <ListOrNone items={summary?.claims ?? []} none="Nothing claimed from the pool." />
+          <div className="pb-6" />
 
-          <SectionLabel>Coins</SectionLabel>
-          <div className="px-5 pb-6">
-            {people.map((p) => (
-              <div
-                key={p.member.id}
-                className="flex items-center gap-3 border-b border-line py-2.5 last:border-0"
-              >
-                <Avatar name={p.member.name} color={p.member.color} size="sm" />
-                <span className="flex-1 font-medium">{p.member.name}</span>
-                <span className="flex items-baseline gap-3 tabular-nums text-sm">
-                  <span className="text-ink-soft">+{p.earned}</span>
-                  <span className="text-ink-soft">−{p.spent}</span>
-                  <span className="font-semibold">{p.balance}</span>
-                </span>
-              </div>
-            ))}
-            <p className="mt-2 text-xs text-ink-faint">Earned · spent · balance</p>
-          </div>
         </>
       )}
     </div>

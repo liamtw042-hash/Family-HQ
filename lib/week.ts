@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDueToday, todayISO, weekdayName, datesBetween } from "./dates";
-import { effectiveOwnerId, coinsLabel } from "./swaps";
+import { effectiveOwnerId } from "./swaps";
 import type { Job, JobClaim, JobLog, JobSwap, Profile } from "./types";
 
 export interface WeekLine {
@@ -13,22 +13,12 @@ export interface WeekPerson {
   done: WeekLine[];
   missed: WeekLine[];
   excused: WeekLine[];
-  earned: number;
-  spent: number;
-  balance: number;
 }
 
 export interface WeekSummary {
   people: WeekPerson[];
   swaps: string[];
   claims: string[];
-}
-
-interface CoinTotals {
-  member_id: string;
-  earned: number;
-  spent: number;
-  balance: number;
 }
 
 /**
@@ -43,7 +33,7 @@ export async function fetchWeekSummary(
   endISO: string,
   today: string,
 ): Promise<WeekSummary> {
-  const [jobsRes, logsRes, swapsRes, claimsRes, coinsRes] = await Promise.all([
+  const [jobsRes, logsRes, swapsRes, claimsRes] = await Promise.all([
     supabase.from("jobs").select("*").eq("household_id", householdId),
     supabase
       .from("job_logs")
@@ -64,14 +54,12 @@ export async function fetchWeekSummary(
       .eq("household_id", householdId)
       .gte("due_date", startISO)
       .lte("due_date", endISO),
-    supabase.rpc("week_coins", { p_start: startISO, p_end: endISO }),
   ]);
 
   const jobs = (jobsRes.data ?? []) as Job[];
   const logs = (logsRes.data ?? []) as JobLog[];
   const swaps = (swapsRes.data ?? []) as JobSwap[];
   const claims = (claimsRes.data ?? []) as JobClaim[];
-  const coins = (coinsRes.data ?? []) as CoinTotals[];
 
   const jobById = new Map(jobs.map((j) => [j.id, j]));
   const logByKey = new Map(logs.map((l) => [`${l.job_id}|${l.due_date}`, l]));
@@ -85,18 +73,7 @@ export async function fetchWeekSummary(
       done: [],
       missed: [],
       excused: [],
-      earned: 0,
-      spent: 0,
-      balance: 0,
     });
-  }
-  for (const c of coins) {
-    const p = acc.get(c.member_id);
-    if (p) {
-      p.earned = c.earned;
-      p.spent = c.spent;
-      p.balance = c.balance;
-    }
   }
 
   // Done — every completed log, credited to whoever actually did it that day.
@@ -128,10 +105,10 @@ export async function fetchWeekSummary(
     }
   }
 
-  const swapLines = swaps.map((s) => {
-    const base = `${nameOf(s.from_member)}'s ${jobById.get(s.job_id)?.title ?? "a job"} → ${nameOf(s.to_member)}`;
-    return s.coins > 0 ? `${base} · ${coinsLabel(s.coins)}` : base;
-  });
+  const swapLines = swaps.map(
+    (s) =>
+      `${nameOf(s.from_member)}'s ${jobById.get(s.job_id)?.title ?? "a job"} → ${nameOf(s.to_member)}`,
+  );
 
   const claimLines = claims.map(
     (c) => `${jobById.get(c.job_id)?.title ?? "a job"} — ${nameOf(c.member_id)}`,
