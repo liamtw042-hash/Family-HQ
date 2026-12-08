@@ -1,10 +1,12 @@
 # Family HQ
 
-A calm, mobile-first PWA that runs the household. Three things, done properly:
+A calm, mobile-first PWA that runs the household:
 
-- **Jobs** — recurring chores, each assigned to one person
+- **Jobs** — recurring chores, owned by one person or **taking turns** (dishes rotate nightly, cleaning weekly)
 - **Shopping** — a shared list anyone in the house can add to
 - **Dinner** — who's cooking each night of the week
+- **Home** — the dog tracker, bin night, the family calendar, solar and weather
+- **Kitchen screen** (`/kitchen`) — all of it on a wall-mounted iPad, updating live
 
 …plus a **Today** dashboard as the home screen.
 
@@ -99,12 +101,39 @@ crosses between families.
 
 ---
 
+## Updating an existing database
+
+New features come as migration files in `supabase/migrations/`. Paste each one
+into the Supabase SQL Editor and run it, oldest first. The latest is
+`2026_v6_home_hub.sql` (removes coins; adds turns, the kitchen screen, the dog
+tracker, calendars, bins, solar and weather settings).
+
+If you use push reminders, redeploy the Edge Function after v6 so reminders
+follow whose turn it is: `supabase functions deploy send-reminders --no-verify-jwt`.
+
+## Kitchen screen
+
+Sign up on the iPad with a made-up email (e.g. `kitchen@family.local`), join
+the family with the code, and choose **Kitchen iPad**. It opens straight to
+`/kitchen`: it can tick jobs off and log the dog, but can't change settings and
+never appears as a person. Add it to the Home Screen and set Auto-Lock to Never.
+Between 10pm and 6am it dims to a clock.
+
+## Calendar
+
+Parents add a calendar link in **Home → Settings → Calendars**. For iCloud: in
+the Calendar app tap ⓘ next to the shared calendar, turn on **Public Calendar**
+and copy the link. The server reads it every 10 minutes; it's read-only.
+
+## Solar
+
+`lib/solar.ts` shows demo numbers. Hooking up the real inverter means writing
+one `SolarProvider` for its brand and swapping it in.
+
 ## Notes
 
 - **Add to Home Screen** on iOS/Android for a full-screen, app-like experience.
-- Reminders / push notifications are intentionally **not** in v1.
-- No Finance, Calendar, AI meal suggestions, points or house-projects — v1 is
-  deliberately just the three features above plus Today.
+- No coins or points: jobs are just jobs.
 
 ## Project structure
 

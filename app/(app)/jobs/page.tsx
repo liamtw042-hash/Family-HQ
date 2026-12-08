@@ -243,7 +243,11 @@ function TurnLine({
   nameOf: (id: string | null) => string;
   onChange?: () => void;
 }) {
-  const next = upcomingTurns(job, addDays(today, 1), 1)[0];
+  // Weekly turns: who's on next week. Otherwise: who's on the next time it's due.
+  const weekly = job.rotation_every === "week";
+  const [y, m, d] = today.split("-").map(Number);
+  const nextMonday = addDays(today, 7 - ((new Date(y, m - 1, d).getDay() + 6) % 7));
+  const next = upcomingTurns(job, weekly ? nextMonday : addDays(today, 1), 1)[0];
   return (
     <div className="mt-2 rounded-xl bg-canvas px-3 py-2.5 text-sm">
       <p className="text-ink-soft">
@@ -265,7 +269,8 @@ function TurnLine({
           {next && (
             <span className="text-ink-soft">
               {" "}
-              · Next: {nameOf(next.memberId)} ({dayLabel(next.dateISO)})
+              · {weekly ? "Next week" : "Next"}: {nameOf(next.memberId)}
+              {weekly ? "" : ` (${dayLabel(next.dateISO)})`}
             </span>
           )}
         </p>
